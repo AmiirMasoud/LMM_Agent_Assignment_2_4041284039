@@ -13,7 +13,7 @@ from autogen_ext.models.openai import OpenAIChatCompletionClient
 
 
 # ============================================================
-# 1. تنظیمات محیطی
+# 1. Configuration
 # ============================================================
 
 load_dotenv()
@@ -33,7 +33,7 @@ if not api_key:
 
 
 # ============================================================
-# 2. ساخت کلاینت AvalAI
+# 2. Create AvalAI
 # ============================================================
 
 model_client = OpenAIChatCompletionClient(
@@ -51,7 +51,7 @@ model_client = OpenAIChatCompletionClient(
 
 
 # ============================================================
-# 3. تعریف عامل‌ها
+# 3. Defining Agents
 # ============================================================
 
 author_agent = AssistantAgent(
@@ -113,7 +113,7 @@ storyteller_agent = AssistantAgent(
 
 
 # ============================================================
-# 4. توابع کمکی
+# 4. functions
 # ============================================================
 
 def first_not_none(*values: Any, default: Any = None) -> Any:
@@ -146,7 +146,7 @@ def normalize_input(input_data: dict) -> dict:
         default="story_01"
     )
 
-    # اضافه شدن first_name برای سازگاری با ساختار E2
+    # Addition of `first_name` for compatibility with the E2 structure
     child_name = first_not_none(
         input_data.get("name"),
         child.get("first_name"),
@@ -176,7 +176,7 @@ def normalize_input(input_data: dict) -> dict:
         default="An imaginative adventure"
     )
 
-    # اضافه شدن target_word_count برای سازگاری با ساختار E2
+    # Addition of target_word_count for compatibility with the E2 structure
     max_words = first_not_none(
         input_data.get("max_words"),
         input_data.get("length"),
@@ -186,7 +186,7 @@ def normalize_input(input_data: dict) -> dict:
         default="Not specified"
     )
 
-    # اضافه شدن moral برای سازگاری با ساختار E2
+    # Addition of 'moral' for compatibility with the E2 structure
     moral_lesson = first_not_none(
         input_data.get("moral_lesson"),
         story_request.get("moral_lesson"),
@@ -194,7 +194,7 @@ def normalize_input(input_data: dict) -> dict:
         default="A positive and age-appropriate lesson"
     )
 
-    # اضافه شدن avoid برای سازگاری با ساختار E2
+    # Addition of 'avoid' for compatibility with the E2 structure.
     forbidden_elements = first_not_none(
         input_data.get("forbidden_elements"),
         input_data.get("prohibition"),
@@ -317,7 +317,7 @@ def extract_title_and_story(raw_text: str, fallback_title: str) -> Tuple[str, st
 
 
 # ============================================================
-# 5. اجرای پایپ‌لاین و ذخیره خروجی
+# 5. Run Pipline and export
 # ============================================================
 
 async def run_story_pipeline(input_data: dict) -> dict:
@@ -350,26 +350,26 @@ async def run_story_pipeline(input_data: dict) -> dict:
     raw_final_text = extract_message_content(messages[-1]) if messages else extract_message_content(result)
     fallback_title = f"ماجرای {normalized['theme']}" if normalized['theme'] else "یک ماجرای شگفت‌انگیز"
 
-    # ۱. استخراج عنوان و متن نهایی داستان از خروجی عامل قصه گو
+        # 1-  Extracting the title and final text of the story from the output of the storyteller agent
     title, story = extract_title_and_story(raw_final_text, fallback_title)
 
-    # ۲. پاک‌سازی خودکار هرگونه دستور صحنه یا احساسات احتمالی داخل پرانتز یا ستاره
+    # 2- Automatic removal of any stage directions or potential expressions enclosed in parentheses or asterisks.
     import re
     story = re.sub(r'\*[^*]+\*', '', story)
     story = re.sub(r'\([^)]+\)', '', story)
     story = re.sub(r'\[[^\]]+\]', '', story)
     story = re.sub(r'\s{2,}', ' ', story).strip()
 
-    # ۳. تضمین ۱۰۰ درصدی حضور مفهوم اخلاقی در پاراگراف پایانی (بدون تکرار)
+    # 3- 100% guarantee of the presence of the moral concept in the final paragraph (without repetition)
     moral_lesson = normalized.get("moral_lesson", "")
     if moral_lesson and moral_lesson not in story:
         story = story.strip() + f"\n\nدر نهایت، این ماجرا به ما یاد داد که {moral_lesson}."
 
-    # ۴. بررسی نهایی برای جلوگیری از خالی بودن متن داستان
+    # 4- Final check to ensure the story text is not empty
     if not story:
         raise RuntimeError("متن نهایی داستان خالی است.")
 
-    # ۵. تطبیق کامل کلیدهای خروجی با ساختار استاندارد تمرین E2
+    # 5- Full alignment of the output keys with the standard structure of Exercise E2
     return {
         "story_id": story_id,
         "title": title,
